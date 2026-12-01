@@ -1,8 +1,8 @@
 """
 Roller Coaster Energy Simulator - Streamlit web app (pure Python)
 
-Run locally:   streamlit run user_interface.py
-Deploy:        Streamlit Community Cloud (connect this GitHub repo, main file = user_interface.py)
+Run locally: streamlit run user_interface.py
+Deploy: Streamlit Community Cloud (connect this GitHub repo, main file = user_interface.py)
 """
 
 import numpy as np
@@ -17,21 +17,15 @@ from roller_coaster_math import (
 PURPLE, GREEN, BLUE, RED, ORANGE = "#7b2cbf", "#1b998b", "#2563eb", "#e11d48", "#f59e0b"
 NAVY, INK, MUTED = "#16213e", "#1e293b", "#64748b"
 
-st.set_page_config(page_title="Roller Coaster Energy Simulator", page_icon="🎢", layout="wide")
+# colours used for the theme-park scene on the Track tab
+SKY, GRASS, GRASS_EDGE = "#d3e9f7", "#8aa66a", "#5f7a45"
+RAIL, STEEL, STEEL_LIGHT = "#b3261e", "#5b6b7c", "#7b8a99"
+CAR, CAR_LEAD = "#f5b301", "#d97706"
 
-st.markdown(
-    f"""
-    <style>
-      .hero {{background:{NAVY};padding:16px 22px;border-radius:12px;margin-bottom:10px}}
-      .hero h1 {{color:white;margin:0;font-size:1.9rem}}
-      .hero span {{color:#a9b6d8}}
-      div[data-testid="stMetric"] {{background:linear-gradient(135deg,#1e3a8a,#1d4ed8);border:1px solid #3b82f6;border-left:5px solid #ef4444;border-radius:10px;padding:10px 14px}} div[data-testid="stMetric"] * {{color:#ffffff !important}} div[data-testid="stMetricLabel"] * {{color:#bfdbfe !important}}
-    </style>
-    <div class="hero"><h1>🎢 Roller Coaster Energy Simulator</h1>
-    <span>Potential → kinetic energy along a piece-wise track</span></div>
-    """,
-    unsafe_allow_html=True,
-)
+st.set_page_config(page_title="Roller Coaster Energy Simulator", layout="wide")
+
+st.title("Roller Coaster Energy Simulator")
+st.caption("Potential and kinetic energy along a piece-wise track")
 
 # ------------------------------------------------------------------ inputs
 # The controls are limited so that no combination can break a project
@@ -99,7 +93,7 @@ def tune_friction():
 hmax, mu_lo, mu_hi = clamp_state()
 
 with st.sidebar:
-    st.header("1 · Design your coaster")
+    st.header("Coaster settings")
     mass = st.slider("Cart mass (kg)", 50, 5000, step=10, key="mass")
     height = st.slider("Initial height (m)", H_MIN, max(hmax, H_MIN + 0.5), step=0.5, key="height")
     st.caption(f"Tallest height allowed for this track: {hmax:g} m")
@@ -120,18 +114,19 @@ except ValueError as err:  # same idea as the INPUT ERROR message
 
 # ------------------------------------------------------------------ results
 c1, c2, c3, c4 = st.columns(4)
-c1.metric("MAX PE", f"{r['max_pe'] / 1000:,.1f} kJ", help="m · g · h at the top of bump 1")
-c2.metric("FINAL KE", f"{r['final_ke'] / 1000:,.2f} kJ")
-c3.metric("FINAL SPEED", f"{r['final_v']:.1f} m/s", f"{r['final_v_mph']:.1f} mph", delta_color="off")
-c4.metric("LOST TO FRICTION", f"{r['total_loss'] / 1000:,.1f} kJ", f"{r['path_length']:,.0f} m of track", delta_color="off")
+c1.metric("Max PE", f"{r['max_pe'] / 1000:,.1f} kJ", help="m · g · h at the top of bump 1")
+c2.metric("Final KE", f"{r['final_ke'] / 1000:,.2f} kJ")
+c3.metric("Final speed", f"{r['final_v']:.1f} m/s", f"{r['final_v_mph']:.1f} mph", delta_color="off")
+c4.metric("Lost to friction", f"{r['total_loss'] / 1000:,.1f} kJ", f"{r['path_length']:,.0f} m of track", delta_color="off")
 
 
 # ------------------------------------------------------------------ plots
 def base_layout(fig, title, xlab, ylab):
     fig.update_layout(
-        template="plotly_white", height=560, title=dict(text=title, font=dict(size=20, color=INK)),
-        xaxis_title=xlab, yaxis_title=ylab, margin=dict(l=60, r=30, t=70, b=50),
-        legend=dict(orientation="h", y=1.02, x=0.0, yanchor="bottom"),
+        template="plotly_white", height=560,
+        title=dict(text=title, x=0.01, xanchor="left", y=0.97, yanchor="top", font=dict(size=18)),
+        xaxis_title=xlab, yaxis_title=ylab, margin=dict(l=60, r=30, t=100, b=50),
+        legend=dict(orientation="h", y=1.01, x=0.0, yanchor="bottom"),
         font=dict(color=MUTED),
     )
     return fig
@@ -139,62 +134,110 @@ def base_layout(fig, title, xlab, ylab):
 
 def track_figure():
     L, h0 = params["length"], params["height"]
+    nx, ny = r["node_x"], r["node_y"]
+    y_lo, y_hi = -0.2 * h0, 1.5 * h0
+    depth = 0.035 * (y_hi - y_lo)  # how far the lower rail sits below the running rail
     fx = np.linspace(0, L, 800)
-    fy = track_height(fx, r["node_x"], r["node_y"])
+    fy = track_height(fx, nx, ny)
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=fx, y=fy, mode="lines", fill="tozeroy", fillcolor="rgba(123,44,191,0.08)",
-                             line=dict(color="#cbd5e1", width=3, dash="dash" if r["stalled"] else "solid"),
+
+    # ground
+    fig.add_shape(type="rect", x0=-0.03 * L, x1=1.03 * L, y0=y_lo, y1=0,
+                  fillcolor=GRASS, line=dict(width=0), layer="below")
+    fig.add_shape(type="line", x0=-0.03 * L, x1=1.03 * L, y0=0, y1=0,
+                  line=dict(color=GRASS_EDGE, width=2), layer="below")
+
+    # support towers with cross bracing
+    sx = np.linspace(0, L, max(int(L / 40), 10))
+    top = track_height(sx, nx, ny) - depth
+    px, py, bx, by = [], [], [], []
+    for x, t in zip(sx, top):
+        if t > 0.5:
+            px += [x, x, None]
+            py += [0, t, None]
+    for k in range(len(sx) - 1):
+        hm = 0.55 * min(top[k], top[k + 1])
+        if hm < 0.8:
+            continue
+        bx += [sx[k], sx[k + 1], None, sx[k], sx[k + 1], None, sx[k], sx[k + 1], None]
+        by += [0, hm, None, hm, 0, None, hm, hm, None]
+    fig.add_trace(go.Scatter(x=bx, y=by, mode="lines", line=dict(color=STEEL_LIGHT, width=1.2),
                              hoverinfo="skip", showlegend=False))
-    fig.add_trace(go.Scatter(x=r["x"], y=r["y"], mode="lines", line=dict(color=PURPLE, width=4),
+    fig.add_trace(go.Scatter(x=px, y=py, mode="lines", line=dict(color=STEEL, width=2.5),
+                             hoverinfo="skip", showlegend=False))
+
+    # track: zig-zag lattice between a lower rail and the running rail
+    lx = np.linspace(0, L, 90)
+    lattice = track_height(lx, nx, ny) - depth * (np.arange(lx.size) % 2)
+    fig.add_trace(go.Scatter(x=lx, y=lattice, mode="lines", line=dict(color=RAIL, width=1.2),
+                             hoverinfo="skip", showlegend=False))
+    fig.add_trace(go.Scatter(x=fx, y=fy - depth, mode="lines", line=dict(color=RAIL, width=2.5),
+                             hoverinfo="skip", showlegend=False))
+    fig.add_trace(go.Scatter(x=fx, y=fy, mode="lines",
+                             line=dict(color="#94a3b8", width=3, dash="dash" if r["stalled"] else "solid"),
+                             hoverinfo="skip", showlegend=False))
+    fig.add_trace(go.Scatter(x=r["x"], y=r["y"], mode="lines", line=dict(color=RAIL, width=5),
                              name="Track (piece-wise function)", hovertemplate="x=%{x:.0f} m<br>y=%{y:.1f} m<extra></extra>"))
-    fig.add_trace(go.Scatter(x=[0, L], y=[h0, h0], mode="lines", line=dict(color=BLUE, width=1.5, dash="dash"),
+    fig.add_trace(go.Scatter(x=[0, L], y=[h0, h0], mode="lines", line=dict(color="#1e3a8a", width=1.5, dash="dash"),
                              name="Initial energy level", hoverinfo="skip"))
     fig.add_trace(go.Scatter(x=r["x"], y=h0 - params["mu"] * r["s"], mode="lines",
-                             line=dict(color=ORANGE, width=1.8, dash="dash"),
+                             line=dict(color="#c2410c", width=1.8, dash="dash"),
                              name="Energy left after friction", hoverinfo="skip"))
     ext = [(x, y) for x, y, k in zip(r["node_x"], r["node_y"], r["node_kind"]) if k in ("max", "min")]
     fig.add_trace(go.Scatter(x=[e[0] for e in ext], y=[e[1] for e in ext], mode="markers",
-                             marker=dict(size=11, color=GREEN, line=dict(color="white", width=2)),
+                             marker=dict(size=8, color="white", line=dict(color=INK, width=1.5)),
                              name="Min / max points", hovertemplate="x=%{x:.0f} m<br>y=%{y:.1f} m<extra></extra>"))
-    fig.add_trace(go.Scatter(x=[r["x"][0]], y=[r["y"][0]], mode="markers", name="Cart",
-                             marker=dict(size=18, symbol="square", color=NAVY, line=dict(color="white", width=2))))
+
+    # the train: three cars, the lead car first
+    car_gap, lift = 0.014 * L, 0.025 * (y_hi - y_lo)
+
+    def car_xy(x0):
+        cx = np.clip(x0 - car_gap * np.arange(3), 0, L)
+        return cx, track_height(cx, nx, ny) + lift
+
+    cx0, cy0 = car_xy(r["x"][0])
+    fig.add_trace(go.Scatter(x=cx0, y=cy0, mode="markers", name="Cart",
+                             marker=dict(size=13, symbol="square", color=[CAR_LEAD, CAR, CAR],
+                                         line=dict(color=INK, width=2))))
     cart_idx = len(fig.data) - 1
 
     # animation frames (uniform in simulation time)
     total_t = float(r["t"][-1])
     n_frames = 120
     idx = np.unique(np.searchsorted(r["t"], np.linspace(0, total_t, n_frames)).clip(0, len(r["x"]) - 1))
-    speed = max(1.0, total_t / 14.0)                      # never longer than ~14 s on screen
+    speed = max(1.0, total_t / 14.0)  # never longer than ~14 s on screen
     dur = max(20, int(total_t / len(idx) * 1000 / speed))
-    fig.frames = [
-        go.Frame(name=str(k), traces=[cart_idx],
-                 data=[go.Scatter(x=[r["x"][i]], y=[r["y"][i]])],
-                 layout=go.Layout(title_text=f"t = {r['t'][i]:.1f} s    v = {r['v'][i]:.1f} m/s "
-                                             f"({r['v'][i] * MS_TO_MPH:.1f} mph)    KE = {r['ke'][i] / 1000:.1f} kJ"))
-        for k, i in enumerate(idx)
-    ]
+    frames = []
+    for k, i in enumerate(idx):
+        fcx, fcy = car_xy(r["x"][i])
+        frames.append(go.Frame(
+            name=str(k), traces=[cart_idx],
+            data=[go.Scatter(x=fcx, y=fcy)],
+            layout=go.Layout(title_text=f"t = {r['t'][i]:.1f} s   v = {r['v'][i]:.1f} m/s "
+                                        f"({r['v'][i] * MS_TO_MPH:.1f} mph)   KE = {r['ke'][i] / 1000:.1f} kJ")))
+    fig.frames = frames
     fig.update_layout(updatemenus=[dict(
         type="buttons", direction="left", x=0.0, y=-0.12, xanchor="left", yanchor="top",
         buttons=[
-            dict(label="▶  Ride!", method="animate",
+            dict(label="Ride", method="animate",
                  args=[None, dict(frame=dict(duration=dur, redraw=True), fromcurrent=True,
                                   transition=dict(duration=0))]),
-            dict(label="⏸  Pause", method="animate",
+            dict(label="Pause", method="animate",
                  args=[[None], dict(frame=dict(duration=0, redraw=False), mode="immediate",
                                     transition=dict(duration=0))]),
         ])])
 
     # annotations like the project sketch
-    ann = lambda x, y, t, ax, ay, c=MUTED: dict(x=x, y=y, text=t, showarrow=True, arrowhead=2, arrowcolor=c,
-                                                ax=ax, ay=ay, font=dict(color=c, size=13))
+    ann = lambda x, y, t, ax, ay, c=INK: dict(x=x, y=y, text=t, showarrow=True, arrowhead=2, arrowcolor=c,
+                                              ax=ax, ay=ay, font=dict(color=c, size=13))
     anns = [
         ann(0, h0, "Max potential energy", 80, -40),
         ann(r["node_x"][1] * 0.45, float(track_height([r["node_x"][1] * 0.45], r["node_x"], r["node_y"])[0]),
             "Piece-wise function<br>for the track", 70, -30),
         ann(r["x"][-1], r["y"][-1], "Cart stalls here" if r["stalled"] else "Final kinetic energy",
-            -50, -70, RED if r["stalled"] else MUTED),
+            -50, -70, RED if r["stalled"] else INK),
         dict(xref="paper", yref="paper", x=0.985, y=0.97, xanchor="right", yanchor="top", showarrow=False,
-             align="left", bordercolor=NAVY, borderwidth=2, borderpad=10, bgcolor="white",
+             align="left", bordercolor=INK, borderwidth=1, borderpad=10, bgcolor="white",
              text=(f"<b><span style='color:{BLUE}'>MAX PE = {r['max_pe'] / 1000:,.1f} kJ</span><br>"
                    f"<span style='color:{RED}'>FINAL KE = {r['final_ke'] / 1000:,.2f} kJ<br>"
                    f"FINAL v = {r['final_v']:.1f} m/s ({r['final_v_mph']:.1f} mph)</span></b>"),
@@ -205,10 +248,10 @@ def track_figure():
     if r["stalled"]:
         fig.add_trace(go.Scatter(x=[r["x"][-1]], y=[r["y"][-1]], mode="markers", showlegend=False,
                                  marker=dict(size=16, symbol="x", color=RED)))
-    fig.update_layout(annotations=anns)
-    base_layout(fig, "Roller coaster track and ride (press ▶ Ride!)", "Horizontal position x (m)", "Height y (m)")
-    fig.update_yaxes(range=[-0.2 * h0, 1.5 * h0])
-    fig.update_xaxes(range=[-0.03 * L, 1.03 * L])
+    fig.update_layout(annotations=anns, plot_bgcolor=SKY)
+    base_layout(fig, "Track and ride", "Horizontal position x (m)", "Height y (m)")
+    fig.update_yaxes(range=[y_lo, y_hi], gridcolor="rgba(255,255,255,0.6)", zeroline=False)
+    fig.update_xaxes(range=[-0.03 * L, 1.03 * L], gridcolor="rgba(255,255,255,0.6)", zeroline=False)
     return fig
 
 
@@ -246,9 +289,9 @@ def velocity_figure():
     return fig
 
 
-METHOD = f"""
+METHOD = """
 ### 1. Track (piece-wise function)
-The track is built from its minima and maxima (the green dots). Between two neighbouring nodes the height is a half-cosine:
+The track is built from its minima and maxima (the marked points). Between two neighbouring nodes the height is a half-cosine:
 
 `y(x) = y1 + (y2 − y1) · [1 − cos(π (x − x1)/(x2 − x1))] / 2`
 
@@ -278,7 +321,7 @@ no air drag. Mass cancels out of the velocity but scales every energy value.
 
 tab_track, tab_energy, tab_vel, tab_method = st.tabs(["Track", "Energy", "Velocity", "Method"])
 with tab_track:
-    st.plotly_chart(track_figure(), use_container_width=True)
+    st.plotly_chart(track_figure(), use_container_width=True, theme=None)
 with tab_energy:
     st.plotly_chart(energy_figure(), use_container_width=True)
 with tab_vel:

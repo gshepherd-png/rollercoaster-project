@@ -73,7 +73,7 @@ h1.site-title {
 """, unsafe_allow_html=True)
 
 st.markdown('<h1 class="site-title">Roller Coaster</h1><span class="site-script">Energy Simulator</span>'
-            '<p class="site-sub">Potential and kinetic energy along a piece-wise track</p>',
+            '',
             unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ inputs

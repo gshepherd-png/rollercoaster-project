@@ -81,7 +81,7 @@ st.markdown('<h1 class="site-title">Roller Coaster</h1><span class="site-script"
 # requirement (bumps > 5, track 300-1200 m, cart reaches the end, final
 # speed < 10 m/s and < 25 mph). Friction is picked automatically for each
 # track; the desired end speed then sets how high the track finishes.
-MU_GRID = np.round(np.arange(0, 301) * 0.001, 3)
+MU_GRID = np.round(np.arange(0, 3001) * 0.0001, 4)
 H_MIN, H_MAX = 5.0, 120.0
 MARGIN = 0.02  # m/s kept below the speed limits
 V_DESIGN = 9.95  # m/s: fastest finish the track is designed for (ground-level end)

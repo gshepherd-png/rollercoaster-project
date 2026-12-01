@@ -15,7 +15,7 @@ from roller_coaster_math import (
 )
 
 # twilight palette
-PINK, SKYBLUE, MINT, AMBER = "#ff8fd1", "#8fd3ff", "#8ff0cf", "#ffc46b"
+PINK, SKYBLUE, MINT, AMBER = "#a99bff", "#8fd3ff", "#8ff0cf", "#ffc46b"
 TEXT, GRID = "#f6eeff", "rgba(255,255,255,0.12)"
 SILHOUETTE = "#140a24"
 CAR = "#ffd166"
@@ -45,9 +45,9 @@ footer { visibility: hidden; }
 [data-testid="stCaptionContainer"] { opacity: 0.8; }
 
 h1.site-title {
-    display: inline-block; font-family: 'Alfa Slab One', serif; font-weight: 400; text-transform: uppercase; letter-spacing: 0.05em; font-size: 3rem; line-height: 1.1; margin: 0; padding: 0; -webkit-text-fill-color: #fff1c9; text-shadow: 1px 1px 0 #e0457b, -1px -1px 0 #e0457b, 1px -1px 0 #e0457b, -1px 1px 0 #e0457b, 0 0 12px rgba(255,200,110,0.95), 0 0 30px rgba(255,95,176,0.75); border-bottom: 5px dotted #fff1c9;
+    display: inline-block; font-family: 'Alfa Slab One', serif; font-weight: 400; text-transform: uppercase; letter-spacing: 0.05em; font-size: 3rem; line-height: 1.1; margin: 0; padding: 0; -webkit-text-fill-color: #efeaff; text-shadow: 1px 1px 0 #5b4bd6, -1px -1px 0 #5b4bd6, 1px -1px 0 #5b4bd6, -1px 1px 0 #5b4bd6, 0 0 12px rgba(150,170,255,0.95), 0 0 30px rgba(140,100,255,0.8); border-bottom: 5px dotted #efeaff;
 }
-.site-script { font-family: 'Pacifico', cursive; font-size: 2.1rem; color: #ff8fd1; text-shadow: 0 0 12px rgba(255,143,209,0.85); margin-left: 0.7rem; display: inline-block; transform: rotate(-4deg); } p.site-sub { font-weight: 300; letter-spacing: 0.12em; text-transform: uppercase; font-size: 0.75rem; opacity: 0.75; margin: 0 0 0.6rem 0; }
+.site-script { font-family: 'Pacifico', cursive; font-size: 2.1rem; color: #a99bff; text-shadow: 0 0 12px rgba(169,155,255,0.85); margin-left: 0.7rem; display: inline-block; transform: rotate(-4deg); } p.site-sub { font-weight: 300; letter-spacing: 0.12em; text-transform: uppercase; font-size: 0.75rem; opacity: 0.75; margin: 0 0 0.6rem 0; }
 
 [data-testid="stSidebar"] {
     background: rgba(24, 12, 48, 0.38);
@@ -68,7 +68,7 @@ h1.site-title {
 .stTabs [data-baseweb="tab-list"] { gap: 6px; border-bottom: 1px solid rgba(255,255,255,0.18); }
 .stTabs [data-baseweb="tab"] { color: #f6eeff; background: transparent; }
 .stTabs [aria-selected="true"] { color: #ffffff; }
-.stTabs [data-baseweb="tab-highlight"] { background-color: #ff8fd1; }
+.stTabs [data-baseweb="tab-highlight"] { background-color: #a99bff; }
 </style>
 """, unsafe_allow_html=True)
 

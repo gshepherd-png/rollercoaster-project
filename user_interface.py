@@ -250,7 +250,7 @@ def track_figure():
     fig.frames = [go.Frame(data=[go.Scatter(x=[a], y=[b])], traces=[idx]) for a, b in zip(fx, fy)]
 
     fig.update_layout(
-        height=680, margin=dict(l=0, r=0, t=0, b=0), showlegend=False, hovermode=False,
+        height=590, margin=dict(l=0, r=0, t=0, b=0), showlegend=False, hovermode=False,
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
         font=dict(color=TEXT, family="Outfit, sans-serif"),
         updatemenus=[dict(

@@ -1,15 +1,15 @@
 """
 Roller Coaster Energy Simulator - Streamlit web app (pure Python)
 
-Run locally:   streamlit run app.py
-Deploy:        Streamlit Community Cloud (connect this GitHub repo, main file = app.py)
+Run locally:   streamlit run user_interface.py
+Deploy:        Streamlit Community Cloud (connect this GitHub repo, main file = user_interface.py)
 """
 
 import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
 
-from coaster_physics import (
+from roller_coaster_math import (
     LIMITS, MS_TO_MPH, M_TO_FT, V_LIMIT_MS, V_LIMIT_MPH,
     simulate, autotune_mu, track_height, G, build_track,
 )

@@ -63,7 +63,7 @@ p.site-sub { font-weight: 300; letter-spacing: 0.12em; text-transform: uppercase
     padding: 14px 18px;
 }
 [data-testid="stMetricLabel"] { opacity: 0.8; font-weight: 300; letter-spacing: 0.04em; }
-[data-testid="stMetricValue"] { font-weight: 300; }
+[data-testid="stMetricValue"] { font-weight: 300; font-size: 1.6rem; } [data-testid="stMetricValue"] div { text-overflow: clip; }
 
 .stTabs [data-baseweb="tab-list"] { gap: 6px; border-bottom: 1px solid rgba(255,255,255,0.18); }
 .stTabs [data-baseweb="tab"] { color: #f6eeff; background: transparent; }
@@ -208,7 +208,7 @@ def track_figure():
                              hoverinfo="skip", showlegend=False))
 
     # support towers (A-frames with a cross brace)
-    gx = np.linspace(0.03 * L, 0.97 * L, 26)
+    gx = np.linspace(0.03 * L, 0.97 * L, 15)
     gy = track_height(gx, nx, ny) - d / 2
     keep = gy > 0.05 * scale
     w = 0.012 * L

@@ -25,7 +25,7 @@ st.markdown(
       .hero {{background:{NAVY};padding:16px 22px;border-radius:12px;margin-bottom:10px}}
       .hero h1 {{color:white;margin:0;font-size:1.9rem}}
       .hero span {{color:#a9b6d8}}
-      div[data-testid="stMetric"] {{background:white;border:1px solid #dfe3ee;border-radius:10px;padding:10px 14px}}
+      div[data-testid="stMetric"] {{background:linear-gradient(135deg,#1e3a8a,#1d4ed8);border:1px solid #3b82f6;border-left:5px solid #ef4444;border-radius:10px;padding:10px 14px}} div[data-testid="stMetric"] * {{color:#ffffff !important}} div[data-testid="stMetricLabel"] * {{color:#bfdbfe !important}}
     </style>
     <div class="hero"><h1>🎢 Roller Coaster Energy Simulator</h1>
     <span>Potential → kinetic energy along a piece-wise track</span></div>

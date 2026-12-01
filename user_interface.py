@@ -84,7 +84,7 @@ st.markdown('<h1 class="site-title">Roller Coaster</h1><span class="site-script"
 MU_GRID = np.round(np.arange(0, 301) * 0.001, 3)
 H_MIN, H_MAX = 5.0, 120.0
 MARGIN = 0.02  # m/s kept below the speed limits
-V_DESIGN = 9.0  # m/s: fastest finish the track is designed for (ground-level end)
+V_DESIGN = 9.95  # m/s: fastest finish the track is designed for (ground-level end)
 
 @st.cache_data(show_spinner=False)
 def passing_mus(height, bumps, length):

@@ -11,7 +11,7 @@ import streamlit as st
 
 from roller_coaster_math import (
     LIMITS, MS_TO_MPH, M_TO_FT, V_LIMIT_MS, V_LIMIT_MPH,
-    simulate, autotune_mu, track_height, G, build_track,
+    simulate, arc_length, end_height_for_speed, track_height, G, build_track,
 )
 
 PURPLE, GREEN, BLUE, RED, ORANGE = "#7b2cbf", "#1b998b", "#2563eb", "#e11d48", "#f59e0b"
@@ -30,11 +30,12 @@ st.caption("Potential and kinetic energy along a piece-wise track")
 # ------------------------------------------------------------------ inputs
 # The controls are limited so that no combination can break a project
 # requirement (bumps > 5, track 300-1200 m, cart reaches the end, final
-# speed < 10 m/s and < 25 mph). The friction range and the tallest allowed
-# starting height are worked out from the other settings.
+# speed < 10 m/s and < 25 mph). Friction is picked automatically for each
+# track; the desired end speed then sets how high the track finishes.
 MU_GRID = np.round(np.arange(0, 301) * 0.001, 3)
 H_MIN, H_MAX = 5.0, 120.0
 MARGIN = 0.02  # m/s kept below the speed limits
+V_DESIGN = 9.0  # m/s: fastest finish the track is designed for (ground-level end)
 
 
 @st.cache_data(show_spinner=False)
@@ -70,9 +71,23 @@ def tallest_height(bumps, length):
     return lo / 2
 
 
+def friction_and_top_speed(height, bumps, length, mu_lo, mu_hi):
+    """
+    Friction is fixed for a given track. It is chosen so a ground-level finish
+    would be about V_DESIGN, and kept inside the range that never stalls the cart.
+    Slower finishes are reached by ending the track higher up.
+    """
+    p = dict(mass=1.0, height=height, bumps=bumps, length=length, mu=0.0)
+    s0 = arc_length(p)
+    mu = (G * height - 0.5 * V_DESIGN ** 2) / (G * s0)
+    mu = float(min(max(mu, mu_lo), mu_hi))
+    v_ground = float(np.sqrt(max(2 * G * (height - mu * s0), 0.0)))
+    v_top = min(v_ground, V_LIMIT_MS - 0.1, V_LIMIT_MPH / MS_TO_MPH - 0.1)
+    return mu, v_top
+
+
 ss = st.session_state
-for _k, _v in dict(mass=500, height=30.0, bumps=7, length=800).items(): ss.setdefault(_k, _v)
-if "mu" not in ss: ss["mu"] = round(autotune_mu(dict(mass=500.0, height=30.0, bumps=7, length=800.0, mu=0.0)), 3)
+for _k, _v in dict(mass=500, height=30.0, bumps=7, length=800, speed=8.0).items(): ss.setdefault(_k, _v)
 
 
 def clamp_state():
@@ -80,17 +95,14 @@ def clamp_state():
     hmax = tallest_height(int(ss["bumps"]), float(ss["length"]))
     ss["height"] = float(min(max(ss["height"], H_MIN), hmax))
     lo, hi = mu_range(ss["height"], ss["bumps"], ss["length"])
-    ss["mu"] = round(min(max(ss["mu"], lo), hi), 3)
-    return hmax, lo, hi
+    mu, v_top = friction_and_top_speed(ss["height"], int(ss["bumps"]), float(ss["length"]), lo, hi)
+    v_hi = round(float(np.floor(v_top * 10) / 10), 1)
+    v_lo = max(round(min(1.0, v_hi / 2), 1), 0.1)
+    ss["speed"] = float(min(max(ss["speed"], v_lo), v_hi))
+    return hmax, mu, v_lo, v_hi
 
 
-def tune_friction():
-    p = dict(mass=ss["mass"], height=ss["height"], bumps=ss["bumps"], length=ss["length"], mu=0.0)
-    lo, hi = mu_range(ss["height"], ss["bumps"], ss["length"])
-    ss["mu"] = round(min(max(autotune_mu(p, 8.0), lo), hi), 3)
-
-
-hmax, mu_lo, mu_hi = clamp_state()
+hmax, mu, v_lo, v_hi = clamp_state()
 
 with st.sidebar:
     st.header("Coaster settings")
@@ -99,12 +111,17 @@ with st.sidebar:
     st.caption(f"Tallest height allowed for this track: {hmax:g} m")
     bumps = st.slider("Number of bumps", 6, 15, step=1, key="bumps")
     length = st.slider("Total track length (m)", 300, 1200, step=10, key="length")
-    mu = st.slider("Friction coefficient", mu_lo, mu_hi, step=0.001, format="%.3f", key="mu") if mu_hi > mu_lo else mu_lo
-    if mu_hi <= mu_lo: st.caption(f"Friction coefficient: {mu_lo:.3f} (the only value that works here)")
-    st.button("Auto-tune friction (finish at 8 m/s)", on_click=tune_friction, use_container_width=True)
-    st.caption(f"Track length: {length * M_TO_FT:,.0f} ft")
+    speed = st.slider("Desired end speed (m/s)", v_lo, v_hi, step=0.1, format="%.1f", key="speed") if v_hi > v_lo else v_lo
+    st.caption(f"{speed * MS_TO_MPH:.1f} mph")
 
-params = dict(mass=float(mass), height=float(height), bumps=int(bumps), length=float(length), mu=float(mu))
+base = dict(mass=float(mass), height=float(height), bumps=int(bumps), length=float(length), mu=float(mu))
+end_h = end_height_for_speed(base, mu, float(speed))
+params = dict(base, end_height=end_h)
+
+with st.sidebar:
+    st.caption(f"Friction coefficient (set automatically): {mu:.3f}")
+    st.caption(f"Track finishes {end_h:.1f} m above the ground")
+    st.caption(f"Track length: {length * M_TO_FT:,.0f} ft")
 
 try:
     r = simulate(params)
@@ -198,8 +215,8 @@ def track_figure():
     total_t = float(r["t"][-1])
     n_frames = 120
     idx = np.unique(np.searchsorted(r["t"], np.linspace(0, total_t, n_frames)).clip(0, len(r["x"]) - 1))
-    speed = max(1.0, total_t / 14.0)  # never longer than ~14 s on screen
-    dur = max(20, int(total_t / len(idx) * 1000 / speed))
+    play = max(1.0, total_t / 14.0)  # never longer than ~14 s on screen
+    dur = max(20, int(total_t / len(idx) * 1000 / play))
     fig.frames = [
         go.Frame(name=str(k), traces=[cart_idx],
                  data=[go.Scatter(x=[r["x"][i]], y=[r["y"][i] + lift])],
@@ -276,7 +293,8 @@ The track is built from its minima and maxima (the marked points). Between two n
 `y(x) = y1 + (y2 − y1) · [1 − cos(π (x − x1)/(x2 − x1))] / 2`
 
 It is smooth with zero slope at every node, so each node is a true peak or valley. Bump 1 is the tallest and sets the
-maximum potential energy; later bumps shrink with distance and the track ends on a flat run-out at ground level.
+maximum potential energy; later bumps shrink with distance. The last point of the track does not have to be at ground
+level: its height is set by the desired end speed.
 
 ### 2. Energy (cart released from rest at the top of bump 1)
 - `Max PE = m·g·h0` — the initial PE drives the entire motion
@@ -291,8 +309,9 @@ If KE drops below zero before the end, the cart cannot climb the next bump. The 
 ### 4. Requirements enforced by the controls
 Bumps > 5 · track length 300–1200 m (1000–4000 ft) · final speed < 10 m/s (≈ 22.4 mph, so also < 25 mph) · cart reaches the end. The sliders only allow settings that meet all of these, so the ride can never fail.
 
-### 5. Auto-tune
-Final speed has a closed form, `v_f² = 2·g·(h0 − μ·s_total)`, so the button solves for the friction coefficient that gives a finish speed of 8 m/s.
+### 5. Desired end speed
+The friction coefficient is picked automatically for each track. The final speed follows from energy conservation,
+`v_f² = 2·g·(h0 − y_end − μ·s_total)`, so the app solves this for `y_end`, the height of the last track point that gives the chosen finish speed.
 
 ### Assumptions
 Point-mass cart; constant rolling-resistance coefficient applied along the arc length (normal-force variation ignored);

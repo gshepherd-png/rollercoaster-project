@@ -353,10 +353,10 @@ c2.metric("Final KE", f"{r['final_ke'] / 1000:,.2f} kJ")
 c3.metric("Final speed", f"{r['final_v']:.1f} m/s", f"{r['final_v_mph']:.1f} mph", delta_color="off")
 c4.metric("Lost to friction", f"{r['total_loss'] / 1000:,.1f} kJ", f"{r['path_length']:,.0f} m of track", delta_color="off")
 
-tab_energy, tab_vel, tab_method = st.tabs(["Energy", "Velocity", "Method"])
+tab_energy, tab_vel = st.tabs(["Energy", "Velocity"])
 with tab_energy:
     st.plotly_chart(energy_figure(), use_container_width=True, theme=None)
 with tab_vel:
     st.plotly_chart(velocity_figure(), use_container_width=True, theme=None)
-with tab_method:
-    st.markdown(METHOD)
+
+    

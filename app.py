@@ -11,7 +11,7 @@ import streamlit as st
 
 from coaster_physics import (
     LIMITS, MS_TO_MPH, M_TO_FT, V_LIMIT_MS, V_LIMIT_MPH,
-    simulate, autotune_mu, track_height,
+    simulate, autotune_mu, track_height, G, build_track,
 )
 
 PURPLE, GREEN, BLUE, RED, ORANGE = "#7b2cbf", "#1b998b", "#2563eb", "#e11d48", "#f59e0b"
@@ -34,57 +34,96 @@ st.markdown(
 )
 
 # ------------------------------------------------------------------ inputs
-if "mu" not in st.session_state:        # start from a design that passes
-    base = dict(mass=500.0, height=30.0, bumps=7, length=800.0, mu=0.0)
-    st.session_state["mu"] = round(autotune_mu(base), 3)
+# The controls are limited so that no combination can break a project
+# requirement (bumps > 5, track 300-1200 m, cart reaches the end, final
+# speed < 10 m/s and < 25 mph). The friction range and the tallest allowed
+# starting height are worked out from the other settings.
+MU_GRID = np.round(np.arange(0, 301) * 0.001, 3)
+H_MIN, H_MAX = 5.0, 120.0
+MARGIN = 0.02  # m/s kept below the speed limits
+
+
+@st.cache_data(show_spinner=False)
+def passing_mus(height, bumps, length):
+    """Boolean array: which friction values on MU_GRID give a passing ride."""
+    p = dict(mass=1.0, height=height, bumps=bumps, length=length, mu=0.0)
+    nx, ny, _ = build_track(p)
+    x = np.linspace(0, length, 3000)
+    y = track_height(x, nx, ny)
+    s = np.concatenate(([0.0], np.cumsum(np.hypot(np.diff(x), np.diff(y)))))
+    ke = height - y[None, :] - MU_GRID[:, None] * s[None, :]  # energy / (m*g)
+    moving = ke > 1e-9
+    first = moving.argmax(axis=1)
+    after = np.arange(x.size)[None, :] >= first[:, None]
+    stalls = (~moving.any(axis=1)) | ((ke < 0) & after).any(axis=1)
+    v_end = np.sqrt(2 * G * np.clip(ke[:, -1], 0, None))
+    fast_ok = (v_end < V_LIMIT_MS - MARGIN) & (v_end * MS_TO_MPH < V_LIMIT_MPH - MARGIN)
+    return (~stalls) & (ke[:, -1] > 1e-6) & fast_ok
+
+
+def mu_range(height, bumps, length):
+    """(lowest, highest) friction that passes, or None if nothing passes."""
+    ok = np.where(passing_mus(float(height), int(bumps), float(length)))[0]
+    return (float(MU_GRID[ok[0]]), float(MU_GRID[ok[-1]])) if ok.size else None
+
+
+@st.cache_data(show_spinner=False)
+def tallest_height(bumps, length):
+    """Tallest starting height (0.5 m steps) that still has a passing friction."""
+    lo, hi = int(H_MIN * 2), int(H_MAX * 2)
+    if mu_range(hi / 2, bumps, length) is not None: return hi / 2
+    while hi - lo > 1: mid = (lo + hi) // 2; lo, hi = (lo, mid) if mu_range(mid / 2, bumps, length) is None else (mid, hi)
+    return lo / 2
+
+
+ss = st.session_state
+for _k, _v in dict(mass=500, height=30.0, bumps=7, length=800).items(): ss.setdefault(_k, _v)
+if "mu" not in ss: ss["mu"] = round(autotune_mu(dict(mass=500.0, height=30.0, bumps=7, length=800.0, mu=0.0)), 3)
+
+
+def clamp_state():
+    """Pull every setting back into the range that keeps the ride valid."""
+    hmax = tallest_height(int(ss["bumps"]), float(ss["length"]))
+    ss["height"] = float(min(max(ss["height"], H_MIN), hmax))
+    lo, hi = mu_range(ss["height"], ss["bumps"], ss["length"])
+    ss["mu"] = round(min(max(ss["mu"], lo), hi), 3)
+    return hmax, lo, hi
 
 
 def tune_friction():
-    p = dict(mass=st.session_state["mass"], height=st.session_state["height"],
-             bumps=st.session_state["bumps"], length=st.session_state["length"], mu=0.0)
-    st.session_state["mu"] = round(autotune_mu(p, 8.0), 3)
+    p = dict(mass=ss["mass"], height=ss["height"], bumps=ss["bumps"], length=ss["length"], mu=0.0)
+    lo, hi = mu_range(ss["height"], ss["bumps"], ss["length"])
+    ss["mu"] = round(min(max(autotune_mu(p, 8.0), lo), hi), 3)
 
+
+hmax, mu_lo, mu_hi = clamp_state()
 
 with st.sidebar:
     st.header("1 · Design your coaster")
-    mass = st.slider("Cart mass (kg)", 50, 5000, 500, 10, key="mass")
-    height = st.slider("Initial height (m)", 5.0, 120.0, 30.0, 0.5, key="height")
-    bumps = st.slider("Number of bumps (must be > 5)", 6, 15, 7, 1, key="bumps")
-    length = st.slider("Total track length (m)", 300, 1200, 800, 10, key="length")
-    mu = st.slider("Friction coefficient", 0.0, 0.30, step=0.001, format="%.3f", key="mu")
+    mass = st.slider("Cart mass (kg)", 50, 5000, step=10, key="mass")
+    height = st.slider("Initial height (m)", H_MIN, max(hmax, H_MIN + 0.5), step=0.5, key="height")
+    st.caption(f"Tallest height allowed for this track: {hmax:g} m")
+    bumps = st.slider("Number of bumps", 6, 15, step=1, key="bumps")
+    length = st.slider("Total track length (m)", 300, 1200, step=10, key="length")
+    mu = st.slider("Friction coefficient", mu_lo, mu_hi, step=0.001, format="%.3f", key="mu") if mu_hi > mu_lo else mu_lo
+    if mu_hi <= mu_lo: st.caption(f"Friction coefficient: {mu_lo:.3f} (the only value that works here)")
     st.button("Auto-tune friction (finish at 8 m/s)", on_click=tune_friction, use_container_width=True)
     st.caption(f"Track length: {length * M_TO_FT:,.0f} ft")
 
-params = dict(mass=float(mass), height=float(height), bumps=int(bumps),
-              length=float(length), mu=float(mu))
+params = dict(mass=float(mass), height=float(height), bumps=int(bumps), length=float(length), mu=float(mu))
 
 try:
     r = simulate(params)
-except ValueError as err:               # same idea as the INPUT ERROR message
+except ValueError as err:  # same idea as the INPUT ERROR message
     st.error(f"INPUT ERROR: {err}")
     st.stop()
 
 # ------------------------------------------------------------------ results
 c1, c2, c3, c4 = st.columns(4)
-c1.metric("MAX PE", f"{r['max_pe'] / 1000:,.1f} kJ", help="m · g · h  at the top of bump 1")
+c1.metric("MAX PE", f"{r['max_pe'] / 1000:,.1f} kJ", help="m · g · h at the top of bump 1")
 c2.metric("FINAL KE", f"{r['final_ke'] / 1000:,.2f} kJ")
 c3.metric("FINAL SPEED", f"{r['final_v']:.1f} m/s", f"{r['final_v_mph']:.1f} mph", delta_color="off")
 c4.metric("LOST TO FRICTION", f"{r['total_loss'] / 1000:,.1f} kJ", f"{r['path_length']:,.0f} m of track", delta_color="off")
-
-st.subheader("Project requirements")
-reached = not r["stalled"]
-checks = [
-    (params["bumps"] > 5, f"Bumps > 5 (you have {params['bumps']})"),
-    (300 <= params["length"] <= 1200,
-     f"Track length 300–1200 m ({params['length']:.0f} m = {params['length'] * M_TO_FT:,.0f} ft)"),
-    (reached, "Cart reaches the end" if reached else
-     f"Cart stalls at x = {r['stall_x']:.0f} m – lower the friction or raise the height"),
-    (reached and r["final_v"] < V_LIMIT_MS, f"PASS/FAIL: final speed < 10 m/s ({r['final_v']:.1f} m/s)"),
-    (reached and r["final_v_mph"] < V_LIMIT_MPH, f"PASS/FAIL: final speed < 25 mph ({r['final_v_mph']:.1f} mph)"),
-]
-cols = st.columns(len(checks))
-for col, (ok, text) in zip(cols, checks):
-    (col.success if ok else col.error)(("✔ " if ok else "✘ ") + text)
 
 
 # ------------------------------------------------------------------ plots
@@ -226,8 +265,8 @@ maximum potential energy; later bumps shrink with distance and the track ends on
 ### 3. Stall check
 If KE drops below zero before the end, the cart cannot climb the next bump. The ride stops there and is flagged as a FAIL.
 
-### 4. Requirements checked live
-Bumps > 5 · track length 300–1200 m (1000–4000 ft) · final speed < 10 m/s (≈ 22.4 mph, so also < 25 mph) · cart reaches the end.
+### 4. Requirements enforced by the controls
+Bumps > 5 · track length 300–1200 m (1000–4000 ft) · final speed < 10 m/s (≈ 22.4 mph, so also < 25 mph) · cart reaches the end. The sliders only allow settings that meet all of these, so the ride can never fail.
 
 ### 5. Auto-tune
 Final speed has a closed form, `v_f² = 2·g·(h0 − μ·s_total)`, so the button solves for the friction coefficient that gives a finish speed of 8 m/s.

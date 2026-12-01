@@ -248,7 +248,7 @@ def track_figure():
     cart_dark = [np.column_stack([a0 + rr * np.cos(cth), b0 + rr * np.sin(cth)]) for a0, b0, rr in ((-11, 3.5, 3.5), (11, 3.5, 3.5), (-10, 21, 3), (0, 21, 3), (10, 21, 3))]
     ux = 1.04 * L / 1000.0
     uy = (ymax - ymin) / 590.0
-    dv = d / uy / 2
+    dv = d / uy / 2 - 7
     fang = np.arctan2(np.gradient(fy) / uy, np.gradient(fx) / ux)
     place = lambda cx, cy, a, polys: (np.concatenate([np.append(cx + (p[:, 0] * np.cos(a) - (p[:, 1] + dv) * np.sin(a)) * ux, np.nan) for p in polys]), np.concatenate([np.append(cy + (p[:, 0] * np.sin(a) + (p[:, 1] + dv) * np.cos(a)) * uy, np.nan) for p in polys]))
     fig.add_trace(go.Scatter(x=place(fx[0], fy[0], fang[0], [cart_body])[0], y=place(fx[0], fy[0], fang[0], [cart_body])[1], mode="lines", fill="toself", fillcolor=CAR, line=dict(color=SILHOUETTE, width=1.5), name="Cart", showlegend=False, hoverinfo="skip"))

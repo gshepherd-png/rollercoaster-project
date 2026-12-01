@@ -20,7 +20,7 @@ NAVY, INK, MUTED = "#16213e", "#1e293b", "#64748b"
 # colours used for the theme-park scene on the Track tab
 SKY, GRASS, GRASS_EDGE = "#d3e9f7", "#8aa66a", "#5f7a45"
 RAIL, STEEL, STEEL_LIGHT = "#b3261e", "#5b6b7c", "#7b8a99"
-CAR, CAR_LEAD = "#f5b301", "#d97706"
+CAR = "#f5b301"
 
 st.set_page_config(page_title="Roller Coaster Energy Simulator", layout="wide")
 
@@ -168,10 +168,10 @@ def track_figure():
 
     # track: zig-zag lattice between a lower rail and the running rail
     lx = np.linspace(0, L, 90)
-    lattice = track_height(lx, nx, ny) - depth * (np.arange(lx.size) % 2)
+    lattice = np.maximum(track_height(lx, nx, ny) - depth * (np.arange(lx.size) % 2), 0)
     fig.add_trace(go.Scatter(x=lx, y=lattice, mode="lines", line=dict(color=RAIL, width=1.2),
                              hoverinfo="skip", showlegend=False))
-    fig.add_trace(go.Scatter(x=fx, y=fy - depth, mode="lines", line=dict(color=RAIL, width=2.5),
+    fig.add_trace(go.Scatter(x=fx, y=np.maximum(fy - depth, 0), mode="lines", line=dict(color=RAIL, width=2.5),
                              hoverinfo="skip", showlegend=False))
     fig.add_trace(go.Scatter(x=fx, y=fy, mode="lines",
                              line=dict(color="#94a3b8", width=3, dash="dash" if r["stalled"] else "solid"),
@@ -188,17 +188,10 @@ def track_figure():
                              marker=dict(size=8, color="white", line=dict(color=INK, width=1.5)),
                              name="Min / max points", hovertemplate="x=%{x:.0f} m<br>y=%{y:.1f} m<extra></extra>"))
 
-    # the train: three cars, the lead car first
-    car_gap, lift = 0.014 * L, 0.025 * (y_hi - y_lo)
-
-    def car_xy(x0):
-        cx = np.clip(x0 - car_gap * np.arange(3), 0, L)
-        return cx, track_height(cx, nx, ny) + lift
-
-    cx0, cy0 = car_xy(r["x"][0])
-    fig.add_trace(go.Scatter(x=cx0, y=cy0, mode="markers", name="Cart",
-                             marker=dict(size=13, symbol="square", color=[CAR_LEAD, CAR, CAR],
-                                         line=dict(color=INK, width=2))))
+    # the cart sits just above the running rail
+    lift = 0.025 * (y_hi - y_lo)
+    fig.add_trace(go.Scatter(x=[r["x"][0]], y=[r["y"][0] + lift], mode="markers", name="Cart",
+                             marker=dict(size=15, symbol="square", color=CAR, line=dict(color=INK, width=2))))
     cart_idx = len(fig.data) - 1
 
     # animation frames (uniform in simulation time)
@@ -207,15 +200,13 @@ def track_figure():
     idx = np.unique(np.searchsorted(r["t"], np.linspace(0, total_t, n_frames)).clip(0, len(r["x"]) - 1))
     speed = max(1.0, total_t / 14.0)  # never longer than ~14 s on screen
     dur = max(20, int(total_t / len(idx) * 1000 / speed))
-    frames = []
-    for k, i in enumerate(idx):
-        fcx, fcy = car_xy(r["x"][i])
-        frames.append(go.Frame(
-            name=str(k), traces=[cart_idx],
-            data=[go.Scatter(x=fcx, y=fcy)],
-            layout=go.Layout(title_text=f"t = {r['t'][i]:.1f} s   v = {r['v'][i]:.1f} m/s "
-                                        f"({r['v'][i] * MS_TO_MPH:.1f} mph)   KE = {r['ke'][i] / 1000:.1f} kJ")))
-    fig.frames = frames
+    fig.frames = [
+        go.Frame(name=str(k), traces=[cart_idx],
+                 data=[go.Scatter(x=[r["x"][i]], y=[r["y"][i] + lift])],
+                 layout=go.Layout(title_text=f"t = {r['t'][i]:.1f} s   v = {r['v'][i]:.1f} m/s "
+                                             f"({r['v'][i] * MS_TO_MPH:.1f} mph)   KE = {r['ke'][i] / 1000:.1f} kJ"))
+        for k, i in enumerate(idx)
+    ]
     fig.update_layout(updatemenus=[dict(
         type="buttons", direction="left", x=0.0, y=-0.12, xanchor="left", yanchor="top",
         buttons=[
@@ -227,28 +218,17 @@ def track_figure():
                                     transition=dict(duration=0))]),
         ])])
 
-    # annotations like the project sketch
-    ann = lambda x, y, t, ax, ay, c=INK: dict(x=x, y=y, text=t, showarrow=True, arrowhead=2, arrowcolor=c,
-                                              ax=ax, ay=ay, font=dict(color=c, size=13))
-    anns = [
-        ann(0, h0, "Max potential energy", 80, -40),
-        ann(r["node_x"][1] * 0.45, float(track_height([r["node_x"][1] * 0.45], r["node_x"], r["node_y"])[0]),
-            "Piece-wise function<br>for the track", 70, -30),
-        ann(r["x"][-1], r["y"][-1], "Cart stalls here" if r["stalled"] else "Final kinetic energy",
-            -50, -70, RED if r["stalled"] else INK),
-        dict(xref="paper", yref="paper", x=0.985, y=0.97, xanchor="right", yanchor="top", showarrow=False,
-             align="left", bordercolor=INK, borderwidth=1, borderpad=10, bgcolor="white",
-             text=(f"<b><span style='color:{BLUE}'>MAX PE = {r['max_pe'] / 1000:,.1f} kJ</span><br>"
-                   f"<span style='color:{RED}'>FINAL KE = {r['final_ke'] / 1000:,.2f} kJ<br>"
-                   f"FINAL v = {r['final_v']:.1f} m/s ({r['final_v_mph']:.1f} mph)</span></b>"),
-             font=dict(size=14)),
-        dict(x=0, y=h0, xanchor="left", yanchor="bottom", showarrow=False, yshift=14,
-             text=f"mass m = {params['mass']:.0f} kg", font=dict(color=INK, size=12)),
-    ]
+    # summary box
+    box = dict(xref="paper", yref="paper", x=0.985, y=0.97, xanchor="right", yanchor="top", showarrow=False,
+               align="left", bordercolor=INK, borderwidth=1, borderpad=10, bgcolor="white",
+               text=(f"<b><span style='color:{BLUE}'>MAX PE = {r['max_pe'] / 1000:,.1f} kJ</span><br>"
+                     f"<span style='color:{RED}'>FINAL KE = {r['final_ke'] / 1000:,.2f} kJ<br>"
+                     f"FINAL v = {r['final_v']:.1f} m/s ({r['final_v_mph']:.1f} mph)</span></b>"),
+               font=dict(size=14))
     if r["stalled"]:
         fig.add_trace(go.Scatter(x=[r["x"][-1]], y=[r["y"][-1]], mode="markers", showlegend=False,
                                  marker=dict(size=16, symbol="x", color=RED)))
-    fig.update_layout(annotations=anns, plot_bgcolor=SKY)
+    fig.update_layout(annotations=[box], plot_bgcolor=SKY)
     base_layout(fig, "Track and ride", "Horizontal position x (m)", "Height y (m)")
     fig.update_yaxes(range=[y_lo, y_hi], gridcolor="rgba(255,255,255,0.6)", zeroline=False)
     fig.update_xaxes(range=[-0.03 * L, 1.03 * L], gridcolor="rgba(255,255,255,0.6)", zeroline=False)

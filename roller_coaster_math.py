@@ -1,26 +1,27 @@
 """
 Physics for the roller coaster project (no GUI code in here).
 
-  build_track()  - piece-wise track (half-cosine between each min / max)
-  simulate()     - energy conservation with rolling friction
-  autotune_mu()  - friction coefficient that gives a chosen final speed
+build_track() - piece-wise track (half-cosine between each min / max)
+simulate() - energy conservation with rolling friction
+end_height_for_speed() - height of the last track point that gives a chosen final speed
+autotune_mu() - friction coefficient that gives a chosen final speed (ground finish)
 """
 
 import numpy as np
 
-G = 9.81                 # m/s^2
-MS_TO_MPH = 2.23694      # 1 m/s in mph
-V_LIMIT_MS = 10.0        # project limit (m/s)
-V_LIMIT_MPH = 25.0       # project limit (mph)
+G = 9.81  # m/s^2
+MS_TO_MPH = 2.23694  # 1 m/s in mph
+V_LIMIT_MS = 10.0  # project limit (m/s)
+V_LIMIT_MPH = 25.0  # project limit (mph)
 M_TO_FT = 3.28084
 
 # name: (label, unit, min, max, decimals)
 LIMITS = {
-    "mass":   ("Cart mass",            "kg", 50.0,   5000.0, 0),
-    "height": ("Initial height",       "m",  5.0,    120.0,  1),
-    "bumps":  ("Number of bumps",      "",   6,      15,     0),
-    "length": ("Total track length",   "m",  300.0,  1200.0, 0),
-    "mu":     ("Friction coefficient", "",   0.0,    0.30,   3),
+    "mass": ("Cart mass", "kg", 50.0, 5000.0, 0),
+    "height": ("Initial height", "m", 5.0, 120.0, 1),
+    "bumps": ("Number of bumps", "", 6, 15, 0),
+    "length": ("Total track length", "m", 300.0, 1200.0, 0),
+    "mu": ("Friction coefficient", "", 0.0, 0.30, 3),
 }
 
 
@@ -37,21 +38,22 @@ def validate(p):
 
 def build_track(p):
     """
-    Nodes are the minima / maxima of the track.  Between two nodes the
+    Nodes are the minima / maxima of the track. Between two nodes the
     height follows a half-cosine (smooth, zero slope at every node).
+    The last node sits at p["end_height"] (default 0, i.e. ground level).
     Returns (node_x, node_y, node_kind).
     """
     n = int(p["bumps"])
     L, h0 = p["length"], p["height"]
-    rng = np.random.default_rng(100 + n)          # same inputs -> same track
+    rng = np.random.default_rng(100 + n)  # same inputs -> same track
 
     xs, ys, kinds = [], [], []
-    peak_x = L * 0.85 * np.arange(n) / (n - 1)    # last bump at 85 % of track
+    peak_x = L * 0.85 * np.arange(n) / (n - 1)  # last bump at 85 % of track
     spacing = peak_x[1] - peak_x[0]
 
-    peak_y = [h0]                                  # bump 1 = max PE
+    peak_y = [h0]  # bump 1 = max PE
     for k in range(1, n):
-        shrink = 1.0 - peak_x[k] / L               # bumps get lower along the track
+        shrink = 1.0 - peak_x[k] / L  # bumps get lower along the track
         peak_y.append(h0 * shrink * rng.uniform(0.60, 0.88))
 
     for k in range(n):
@@ -61,7 +63,7 @@ def build_track(p):
             vy = rng.uniform(0.12, 0.40) * min(peak_y[k], peak_y[k + 1])
             xs.append(vx); ys.append(vy); kinds.append("min")
 
-    xs.append(L); ys.append(0.0); kinds.append("end")   # flat run-out at ground
+    xs.append(L); ys.append(float(p.get("end_height", 0.0))); kinds.append("end")
     return np.array(xs), np.array(ys), kinds
 
 
@@ -73,7 +75,7 @@ def track_height(x, nx, ny):
     return ny[i] + (ny[i + 1] - ny[i]) * (1 - np.cos(np.pi * t)) / 2
 
 
-def arc_length(p, npts=4000):
+def arc_length(p, npts=3000):
     nx, ny, _ = build_track(p)
     x = np.linspace(0, p["length"], npts)
     y = track_height(x, nx, ny)
@@ -89,11 +91,11 @@ def simulate(p, npts=3000):
     x = np.linspace(0, L, npts)
     y = track_height(x, nx, ny)
     ds = np.hypot(np.diff(x), np.diff(y))
-    s = np.concatenate(([0.0], np.cumsum(ds)))          # distance along track
+    s = np.concatenate(([0.0], np.cumsum(ds)))  # distance along track
 
-    e_total0 = m * G * h0                               # initial PE drives everything
+    e_total0 = m * G * h0  # initial PE drives everything
     pe = m * G * y
-    loss = mu * m * G * s                               # work done by friction
+    loss = mu * m * G * s  # work done by friction
     ke = e_total0 - pe - loss
 
     # Cart is released from rest; ignore the first few mm where the slope
@@ -126,6 +128,21 @@ def simulate(p, npts=3000):
         final_v_mph=float(v[-1]) * MS_TO_MPH, total_loss=float(loss[-1]),
         stalled=stalled, stall_x=stall_x, path_length=float(s[-1]),
     )
+
+
+def end_height_for_speed(p, mu, v_target):
+    """
+    Height of the last track point so the cart finishes at v_target (m/s):
+    v_f^2 = 2 g (h0 - y_end - mu s_total). Moving the end point changes the
+    path length a little, so the height is found by a few quick iterations.
+    """
+    q = dict(p)
+    y_end = 0.0
+    for _ in range(10):
+        q["end_height"] = y_end
+        s_total = arc_length(q)
+        y_end = max(p["height"] - mu * s_total - v_target ** 2 / (2 * G), 0.0)
+    return float(y_end)
 
 
 def autotune_mu(p, target_v=8.0):

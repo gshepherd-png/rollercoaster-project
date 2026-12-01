@@ -25,7 +25,7 @@ st.set_page_config(page_title="Roller Coaster Energy Simulator", layout="wide",
 
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500&family=Alfa+Slab+One&family=Pacifico&display=swap');
 
 .stApp {
     background: linear-gradient(180deg, #5c67c0 0%, #8479cc 24%, #b58fd3 48%, #de93bf 70%, #7a4585 88%, #2a1240 100%);
@@ -45,9 +45,9 @@ footer { visibility: hidden; }
 [data-testid="stCaptionContainer"] { opacity: 0.8; }
 
 h1.site-title {
-    font-weight: 300; letter-spacing: 0.06em; font-size: 2rem; margin: 0 0 0.1rem 0; padding: 0;
+    display: inline-block; font-family: 'Alfa Slab One', serif; font-weight: 400; text-transform: uppercase; letter-spacing: 0.05em; font-size: 3rem; line-height: 1.1; margin: 0; padding: 0; -webkit-text-fill-color: #fff1c9; text-shadow: 1px 1px 0 #e0457b, -1px -1px 0 #e0457b, 1px -1px 0 #e0457b, -1px 1px 0 #e0457b, 0 0 12px rgba(255,200,110,0.95), 0 0 30px rgba(255,95,176,0.75); border-bottom: 5px dotted #fff1c9;
 }
-p.site-sub { font-weight: 300; letter-spacing: 0.12em; text-transform: uppercase; font-size: 0.75rem; opacity: 0.75; margin: 0 0 0.6rem 0; }
+.site-script { font-family: 'Pacifico', cursive; font-size: 2.1rem; color: #ff8fd1; text-shadow: 0 0 12px rgba(255,143,209,0.85); margin-left: 0.7rem; display: inline-block; transform: rotate(-4deg); } p.site-sub { font-weight: 300; letter-spacing: 0.12em; text-transform: uppercase; font-size: 0.75rem; opacity: 0.75; margin: 0 0 0.6rem 0; }
 
 [data-testid="stSidebar"] {
     background: rgba(24, 12, 48, 0.38);
@@ -72,7 +72,7 @@ p.site-sub { font-weight: 300; letter-spacing: 0.12em; text-transform: uppercase
 </style>
 """, unsafe_allow_html=True)
 
-st.markdown('<h1 class="site-title">Roller Coaster Energy Simulator</h1>'
+st.markdown('<h1 class="site-title">Roller Coaster</h1><span class="site-script">Energy Simulator</span>'
             '<p class="site-sub">Potential and kinetic energy along a piece-wise track</p>',
             unsafe_allow_html=True)
 

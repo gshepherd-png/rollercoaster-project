@@ -243,11 +243,18 @@ def track_figure():
     t = np.concatenate(([0.0], np.cumsum(ds / vm)))
     fx = np.interp(np.linspace(0, t[-1], 160), t, xa)
     fy = track_height(fx, nx, ny)
-    fig.add_trace(go.Scatter(x=[fx[0]], y=[fy[0]], mode="markers", name="Cart", showlegend=False,
-                             marker=dict(symbol="square", size=15, color=CAR, line=dict(color=SILHOUETTE, width=2)),
-                             hoverinfo="skip"))
-    idx = len(fig.data) - 1
-    fig.frames = [go.Frame(data=[go.Scatter(x=[a], y=[b])], traces=[idx]) for a, b in zip(fx, fy)]
+    cart_body = np.array([[-18, 6], [19, 6], [22, 12], [17, 12], [17, 17], [-18, 17], [-18, 6]], float)
+    cth = np.linspace(0, 2 * np.pi, 14)
+    cart_dark = [np.column_stack([a0 + rr * np.cos(cth), b0 + rr * np.sin(cth)]) for a0, b0, rr in ((-11, 3.5, 3.5), (11, 3.5, 3.5), (-10, 21, 3), (0, 21, 3), (10, 21, 3))]
+    ux = 1.04 * L / 1000.0
+    uy = (ymax - ymin) / 590.0
+    dv = d / uy / 2
+    fang = np.arctan2(np.gradient(fy) / uy, np.gradient(fx) / ux)
+    place = lambda cx, cy, a, polys: (np.concatenate([np.append(cx + (p[:, 0] * np.cos(a) - (p[:, 1] + dv) * np.sin(a)) * ux, np.nan) for p in polys]), np.concatenate([np.append(cy + (p[:, 0] * np.sin(a) + (p[:, 1] + dv) * np.cos(a)) * uy, np.nan) for p in polys]))
+    fig.add_trace(go.Scatter(x=place(fx[0], fy[0], fang[0], [cart_body])[0], y=place(fx[0], fy[0], fang[0], [cart_body])[1], mode="lines", fill="toself", fillcolor=CAR, line=dict(color=SILHOUETTE, width=1.5), name="Cart", showlegend=False, hoverinfo="skip"))
+    fig.add_trace(go.Scatter(x=place(fx[0], fy[0], fang[0], cart_dark)[0], y=place(fx[0], fy[0], fang[0], cart_dark)[1], mode="lines", fill="toself", fillcolor=SILHOUETTE, line=dict(color=SILHOUETTE, width=1), showlegend=False, hoverinfo="skip"))
+    idx = len(fig.data) - 2
+    fig.frames = [go.Frame(data=[go.Scatter(x=place(a, b, c, [cart_body])[0], y=place(a, b, c, [cart_body])[1]), go.Scatter(x=place(a, b, c, cart_dark)[0], y=place(a, b, c, cart_dark)[1])], traces=[idx, idx + 1]) for a, b, c in zip(fx, fy, fang)]
 
     fig.update_layout(
         height=590, margin=dict(l=0, r=0, t=0, b=0), showlegend=False, hovermode=False,

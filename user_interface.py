@@ -1,4 +1,7 @@
 """
+We used the prompt: create a user interface for [this] rollercoaster game, using the color pallate from [this image]. the coaster should take up the majority of
+the screen, with a unset ombre effect from the color pallate. There should be sliders for user input on the left side and the game title on the top, also include stats 
+about the roller coaster for the user to see. The cart shoukd look like a cart, rathee than just a square, and move smoothly across the track when the user clicks run.
 Roller Coaster Energy Simulator - Streamlit web app (pure Python)
 
 Run locally: streamlit run user_interface.py
